@@ -1,0 +1,56 @@
+﻿<label>
+    Jaar
+    <input type="number" min="@MinYear" max="@MaxYear" value="@Value.Year" @onchange="OnYear" />
+</label>
+<label>
+    Maand
+    <select value="@MonthKey" @onchange="OnMonth">
+        @foreach (var m in Enumerable.Range(1, 12))
+        {
+            <option value="@m">@m – @MonthHan(m, false)</option>
+            @if (m == LeapMonthOf(Value.Year))
+            {
+                <option value="@($"{m}L")">@m schrikkel – @MonthHan(m, true)</option>
+            }
+        }
+    </select>
+</label>
+<label>
+    Dag
+    <select value="@Value.Day" @onchange="OnDay">
+        @foreach (var d in Enumerable.Range(1, Days))
+        {
+            <option value="@d">@d – @DayHan(d)</option>
+        }
+    </select>
+</label>
+
+@code {
+    [Parameter, EditorRequired] public LunarInput Value { get; set; }
+    [Parameter] public EventCallback<LunarInput> ValueChanged { get; set; }
+
+    private string MonthKey => Value.IsLeap ? $"{Value.Month}L" : Value.Month.ToString(CultureInfo.InvariantCulture);
+    private int Days => Math.Max(1, DaysInMonth(Value.Year, Value.Month, Value.IsLeap));
+
+    private Task OnYear(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var y)) return Task.CompletedTask;
+        y = Math.Clamp(y, MinYear, MaxYear);
+        return Emit(Value with { Year = y, IsLeap = Value.IsLeap && LeapMonthOf(y) == Value.Month });
+    }
+
+    private Task OnMonth(ChangeEventArgs e)
+    {
+        var s = e.Value?.ToString() ?? "1";
+        return Emit(Value with { Month = int.Parse(s.TrimEnd('L'), CultureInfo.InvariantCulture), IsLeap = s.EndsWith('L') });
+    }
+
+    private Task OnDay(ChangeEventArgs e) =>
+        int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var d)
+            ? Emit(Value with { Day = d })
+            : Task.CompletedTask;
+
+    // Clamp the day to the month length before raising the change
+    private Task Emit(LunarInput v) =>
+        ValueChanged.InvokeAsync(v with { Day = Math.Min(v.Day, Math.Max(1, DaysInMonth(v.Year, v.Month, v.IsLeap))) });
+}

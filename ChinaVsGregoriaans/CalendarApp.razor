@@ -16,6 +16,12 @@
                        max="@MaxDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
                        @onchange="OnBirthChanged" />
             </label>
+        </div>
+        <div class="row">
+            <span class="rowlabel">of Chinees:</span>
+            <ChineseDateInput Value="bIn" ValueChanged="OnBirthLunarChanged" />
+        </div>
+        <div class="row">
             <label>
                 In jaar
                 <input type="number" min="@MinYear" max="@MaxYear" value="@bYear" @onchange="OnBYearChanged" />
@@ -91,32 +97,7 @@
     <section class="card">
         <h2>Chinees → Gregoriaans</h2>
         <div class="row">
-            <label>
-                Jaar
-                <input type="number" min="@MinYear" max="@MaxYear" value="@cYear" @onchange="OnCYearChanged" />
-            </label>
-            <label>
-                Maand
-                <select value="@MonthKey" @onchange="OnCMonthChanged">
-                    @foreach (var m in Enumerable.Range(1, 12))
-                    {
-                        <option value="@m">@m – @MonthHan(m, false)</option>
-                        @if (m == LeapOf)
-                        {
-                            <option value="@($"{m}L")">@m schrikkel – @MonthHan(m, true)</option>
-                        }
-                    }
-                </select>
-            </label>
-            <label>
-                Dag
-                <select value="@cDay" @onchange="OnCDayChanged">
-                    @foreach (var d in Enumerable.Range(1, CDays))
-                    {
-                        <option value="@d">@d – @DayHan(d)</option>
-                    }
-                </select>
-            </label>
+            <ChineseDateInput @bind-Value="cIn" />
             <button @onclick="ShowAbove">Toon boven</button>
         </div>
         @if (CResult is DateTime r)
@@ -167,24 +148,25 @@
     private static readonly string RawVersion = typeof(CalendarApp).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
 
-    // Default birthday; editable in the UI
-    private DateTime birth = new(1981, 11, 23);
-    private ChineseDate bc = FromGregorian(new DateTime(1981, 11, 23));
+    private DateTime birth;
+    private ChineseDate bc = null!;
+    private LunarInput bIn;
     private int bYear = DateTime.Today.Year;
 
     private DateTime greg;
     private ChineseDate cd = null!;
-    private int cYear, cMonth, cDay;
-    private bool cLeap;
+    private LunarInput cIn;
 
-    private string MonthKey => cLeap ? $"{cMonth}L" : cMonth.ToString(CultureInfo.InvariantCulture);
-    private int LeapOf => LeapMonthOf(cYear);
-    private int CDays => Math.Max(1, DaysInMonth(cYear, cMonth, cLeap));
-    private DateTime? CResult => ToGregorian(cYear, cMonth, cLeap, cDay);
+    private DateTime? CResult => ToGregorian(cIn.Year, cIn.Month, cIn.IsLeap, cIn.Day);
 
     private IEnumerable<int> TableYears => Enumerable.Range(Math.Clamp(cd.Year - 5, MinYear, MaxYear - 11), 12);
 
-    protected override void OnInitialized() => SetGregorian(DateTime.Today);
+    protected override void OnInitialized()
+    {
+        // Default birthday: Chinese 1981, month 11, day 23
+        SetBirth(ToGregorian(1981, 11, false, 23)!.Value);
+        SetGregorian(DateTime.Today);
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -200,8 +182,21 @@
     {
         if (!DateTime.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) return;
         if (d < MinDate || d > MaxDate) return;
+        SetBirth(d);
+    }
+
+    private void OnBirthLunarChanged(LunarInput v)
+    {
+        bIn = v;
+        if (ToGregorian(v.Year, v.Month, v.IsLeap, v.Day) is DateTime d) SetBirth(d);
+    }
+
+    // Keeps Gregorian and Chinese birth inputs in sync
+    private void SetBirth(DateTime d)
+    {
         birth = d.Date;
         bc = FromGregorian(birth);
+        bIn = new(bc.Year, bc.Month, bc.IsLeap, bc.Day);
     }
 
     private void OnBYearChanged(ChangeEventArgs e)
@@ -229,10 +224,7 @@
         greg = d.Date;
         cd = FromGregorian(greg);
         // Keep the reverse converter in sync
-        cYear = cd.Year;
-        cMonth = cd.Month;
-        cLeap = cd.IsLeap;
-        cDay = cd.Day;
+        cIn = new(cd.Year, cd.Month, cd.IsLeap, cd.Day);
     }
 
     private void OnGregChanged(ChangeEventArgs e)
@@ -240,29 +232,6 @@
         if (DateTime.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
             SetGregorian(d);
     }
-
-    private void OnCYearChanged(ChangeEventArgs e)
-    {
-        if (!int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var y)) return;
-        cYear = Math.Clamp(y, MinYear, MaxYear);
-        if (cLeap && LeapOf != cMonth) cLeap = false;
-        ClampDay();
-    }
-
-    private void OnCMonthChanged(ChangeEventArgs e)
-    {
-        var s = e.Value?.ToString() ?? "1";
-        cLeap = s.EndsWith('L');
-        cMonth = int.Parse(s.TrimEnd('L'), CultureInfo.InvariantCulture);
-        ClampDay();
-    }
-
-    private void OnCDayChanged(ChangeEventArgs e)
-    {
-        if (int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var d)) cDay = d;
-    }
-
-    private void ClampDay() => cDay = Math.Min(cDay, CDays);
 
     private void ShowAbove()
     {

@@ -6,7 +6,7 @@ The UI is in Dutch.
 
 ## Features
 
-- **Chinese birthday** – enter a Gregorian date of birth and a year to see on which Gregorian date the Chinese (lunar) birthday falls in that year, alongside the regular birthday, plus a 10-year overview.
+- **Chinese birthday** – enter a date of birth (Gregorian or Chinese; both stay in sync) and a year to see on which Gregorian date the Chinese (lunar) birthday falls in that year, alongside the regular birthday, plus a 10-year overview.
 - **Gregorian → Chinese** – Chinese date (month/day, also in characters), zodiac animal, element, yin/yang, stem-branch (干支) and Chinese New Year.
 - **Chinese → Gregorian** – including leap months.
 - **Chinese New Year** – table covering 12 years; click a row to jump to that year.
@@ -23,6 +23,7 @@ ChinaVsGregoriaans/
   ChinaVsGregoriaans.csproj    Version number (<Version>)
   ChineseCalendarService.cs    Calendar calculations
   CalendarApp.razor            UI
+  ChineseDateInput.razor       Chinese date picker (year/month/day)
   wwwroot/index.html           Styling, auto-update and cache handling
 .github/workflows/deploy.yml   Deployment to GitHub Pages
 ```

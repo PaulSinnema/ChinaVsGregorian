@@ -5,6 +5,9 @@ namespace ChinaVsGregoriaans;
 // Chinese lunisolar date; Month is 1..12, IsLeap marks a leap month
 public sealed record ChineseDate(int Year, int Month, bool IsLeap, int Day, int Stem, int Branch);
 
+// Editable Chinese date as entered in the UI
+public readonly record struct LunarInput(int Year, int Month, bool IsLeap, int Day);
+
 // Conversion between the Gregorian and the Chinese lunisolar calendar
 public static class ChineseCalendarService
 {
